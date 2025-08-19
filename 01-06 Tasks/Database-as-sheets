@@ -1,0 +1,239 @@
+import gspread
+from oauth2client.service_account import ServiceAccountCredentials
+import json
+import os
+import random
+import time
+
+# --- Configuration ---
+# You need to have the 'credentials.json' file in the same directory as this script.
+# This file contains the private key for your service account.
+CREDENTIALS_FILE = "credentials.json"
+SPREADSHEET_NAME = "Game Data"
+
+# --- ASCII Art for Rock, Paper, Scissors ---
+ROCK = """
+    _______
+---'   ____)
+      (_____)
+      (_____)
+      (____)
+---.__(___)
+"""
+
+PAPER = """
+    _______
+---'   ____)____
+          ______)
+          _______)
+         _______)
+---.__________)
+"""
+
+SCISSORS = """
+    _______
+---'   ____)____
+          ______)
+       __________)
+      (____)
+---.__(___)
+"""
+
+def authenticate_sheets():
+    """
+    Authenticates with the Google Sheets API using the service account credentials.
+    Returns the authenticated gspread client.
+    """
+    # Define the scope of access for the API
+    scope = ["https://spreadsheets.google.com/feeds",
+             "https://www.googleapis.com/auth/drive"]
+
+    try:
+        # Load credentials from the JSON file
+        creds = ServiceAccountCredentials.from_json_keyfile_name(CREDENTIALS_FILE, scope)
+        client = gspread.authorize(creds)
+        print("Successfully authenticated with Google Sheets API.")
+        return client
+    except FileNotFoundError:
+        print(f"Error: The credentials file '{CREDENTIALS_FILE}' was not found.")
+        print("Please ensure you have downloaded it from Google Cloud Console and placed it in this directory.")
+        return None
+    except Exception as e:
+        print(f"An error occurred during authentication: {e}")
+        return None
+
+def get_worksheet(client, sheet_name):
+    """
+    Opens the specified Google Sheet by its name.
+    Returns the first worksheet object.
+    """
+    try:
+        sheet = client.open(sheet_name)
+        worksheet = sheet.get_worksheet(0) # Get the first worksheet
+        print(f"Successfully opened worksheet '{worksheet.title}'.")
+        return worksheet
+    except gspread.exceptions.SpreadsheetNotFound:
+        print(f"Error: The spreadsheet '{sheet_name}' was not found.")
+        print("Please check the spreadsheet name and make sure the service account has editor access.")
+        return None
+    except Exception as e:
+        print(f"An error occurred while opening the sheet: {e}")
+        return None
+
+def find_player_row(worksheet, player_name):
+    """
+    Finds the row number for a given player name.
+    Returns the row number if found, otherwise returns None.
+    """
+    try:
+        # Search for the player's name in the first column ('Name')
+        cell = worksheet.find(player_name, in_column=1)
+        if cell:
+            return cell.row
+        else:
+            return None
+    except Exception as e:
+        print(f"An error occurred while searching for the player: {e}")
+        return None
+
+def update_player_data(worksheet, row_number, new_score, new_level):
+    """
+    Updates the score and level for a player at a specific row.
+    """
+    try:
+        # The 'Score' column is the 3rd column, 'Level' is the 2nd
+        worksheet.update_cell(row_number, 2, new_level)
+        worksheet.update_cell(row_number, 3, new_score)
+        print(f"\nUpdated player data for row {row_number}.")
+    except Exception as e:
+        print(f"An error occurred while updating the data: {e}")
+
+def add_new_player(worksheet, player_name, level=1, score=0):
+    """
+    Adds a new player to the end of the sheet.
+    """
+    try:
+        new_row = [player_name, level, score]
+        worksheet.append_row(new_row, value_input_option='USER_ENTERED')
+        print(f"Added new player '{player_name}'.")
+    except Exception as e:
+        print(f"An error occurred while adding a new player: {e}")
+
+def get_all_player_data(worksheet):
+    """
+    Fetches all data from the worksheet and prints it.
+    """
+    try:
+        all_records = worksheet.get_all_records()
+        print("\n--- Current Player Data ---")
+        if all_records:
+            for record in all_records:
+                print(f"Name: {record['Name']}, Level: {record['Level']}, Score: {record['Score']}")
+        else:
+            print("No player data found.")
+    except Exception as e:
+        print(f"An error occurred while fetching all data: {e}")
+
+def play_game(player_name, player_score):
+    """
+    Runs a single round of Rock, Paper, Scissors.
+    Returns the score change.
+    """
+    print(f"\nWelcome, {player_name}! Let's play Rock, Paper, Scissors!")
+    print(f"Your current score is: {player_score}")
+    print("\n--- Choices ---")
+    print("1: Rock")
+    print("2: Paper")
+    print("3: Scissors")
+
+    while True:
+        try:
+            player_choice = int(input("\nChoose your move (1, 2, or 3): "))
+            if player_choice in [1, 2, 3]:
+                break
+            else:
+                print("Invalid choice. Please enter 1, 2, or 3.")
+        except ValueError:
+            print("Invalid input. Please enter a number.")
+
+    game_choices = {1: "Rock", 2: "Paper", 3: "Scissors"}
+    game_ascii = {1: ROCK, 2: PAPER, 3: SCISSORS}
+    computer_choice = random.randint(1, 3)
+    
+    print(f"\nYou chose: {game_choices[player_choice]}")
+    print(game_ascii[player_choice])
+    time.sleep(1)
+    
+    print(f"Computer chose: {game_choices[computer_choice]}")
+    print(game_ascii[computer_choice])
+    time.sleep(1)
+
+    # Determine the winner
+    score_change = 0
+    if player_choice == computer_choice:
+        print("It's a tie!")
+    elif (player_choice == 1 and computer_choice == 3) or \
+         (player_choice == 2 and computer_choice == 1) or \
+         (player_choice == 3 and computer_choice == 2):
+        print("You win!")
+        score_change = 100
+    else:
+        print("You lose.")
+        score_change = -50
+    
+    print(f"Score change: {score_change}")
+    return score_change
+
+def main():
+    """
+    Main function to run the script.
+    """
+    client = authenticate_sheets()
+    if not client:
+        return
+
+    worksheet = get_worksheet(client, SPREADSHEET_NAME)
+    if not worksheet:
+        return
+
+    player_name_to_manage = input("Please enter your name: ")
+
+    row_num = find_player_row(worksheet, player_name_to_manage)
+    player_score = 0
+    player_level = 1
+
+    if row_num:
+        print(f"\nWelcome back, {player_name_to_manage}!")
+        player_data = worksheet.row_values(row_num)
+        player_level = int(player_data[1])
+        player_score = int(player_data[2])
+    else:
+        print(f"\nHello, {player_name_to_manage}. Adding you as a new player!")
+        add_new_player(worksheet, player_name_to_manage, level=player_level, score=player_score)
+        # Find the new row to work with
+        row_num = find_player_row(worksheet, player_name_to_manage)
+
+    # Game loop
+    while True:
+        # Play the game and update the score
+        score_change = play_game(player_name_to_manage, player_score)
+        player_score += score_change
+        
+        # Simple level-up logic based on score
+        if player_score >= player_level * 1000:
+            player_level += 1
+            print(f"\nCongratulations! You've leveled up to Level {player_level}!")
+        
+        # Update the data in the Google Sheet
+        update_player_data(worksheet, row_num, player_score, player_level)
+
+        play_again = input("\nDo you want to play again? (type 'e' to exit, anything else to continue): ")
+        if play_again.lower() == 'e':
+            break
+            
+    # Show the final state of the database after the loop ends
+    get_all_player_data(worksheet)
+
+# Run the main function
+if __name__ == "__main__":
+    main()

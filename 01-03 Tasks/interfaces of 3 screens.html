@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Game UI Mockup</title>
+  <style>
+    body { font-family: 'Segoe UI', Arial, sans-serif; background: #222; color: #fff; margin: 0; padding: 0;}
+    .screen { display: none; justify-content: center; align-items: center; height: 100vh; flex-direction: column;}
+    .active { display: flex; }
+    button { padding: 12px 24px; margin: 8px; font-size: 1.2rem; border: none; border-radius: 6px; cursor: pointer; }
+    .play { background: #30bf7a; color: #fff;}
+    .settings { background: #5a5cdf; color: #fff;}
+    .restart { background: #e4572e; color: #fff;}
+    h1 { font-size: 2.2rem; margin-bottom: 30px;}
+    .score { font-size: 1.5rem; margin-bottom: 24px;}
+    .status { margin-bottom: 24px;}
+    .logo { font-size: 3rem; font-weight: bold; color: #f2c230; margin-bottom: 30px;}
+  </style>
+</head>
+<body>
+  <!-- Home Screen -->
+  <div id="home" class="screen active">
+    <div class="logo">MY 2D GAME</div>
+    <button class="play" onclick="showScreen('gameplay')">Play</button>
+    <button class="settings" onclick="alert('Settings not implemented')">Settings</button>
+  </div>
+
+  <!-- Gameplay Screen -->
+  <div id="gameplay" class="screen">
+    <div class="score" id="scoreText">Score: 0</div>
+    <div class="status" id="statusText">Player: Healthy</div>
+    <button class="play" onclick="increaseScore()">Increase Score</button>
+    <button class="settings" onclick="endGame()">End Game</button>
+  </div>
+
+  <!-- Game Over Screen -->
+  <div id="gameover" class="screen">
+    <h1>Game Over</h1>
+    <div class="score" id="finalScore">Your Score: 0</div>
+    <button class="restart" onclick="restartGame()">Restart</button>
+    <button class="settings" onclick="showScreen('home')">Home</button>
+  </div>
+
+  <script>
+    let score = 0;
+
+    function showScreen(id) {
+      document.querySelectorAll('.screen').forEach(
+        screen => screen.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      if (id === 'gameplay') {
+        score = 0;
+        document.getElementById('scoreText').textContent = 'Score: 0';
+        document.getElementById('statusText').textContent = 'Player: Healthy';
+      }
+    }
+
+    function increaseScore() {
+      score += 10;
+      document.getElementById('scoreText').textContent = 'Score: ' + score;
+      document.getElementById('statusText').textContent = (score < 50) ? 'Player: Healthy' : 'Player: Tired';
+    }
+
+    function endGame() {
+      document.getElementById('finalScore').textContent = 'Your Score: ' + score;
+      showScreen('gameover');
+    }
+
+    function restartGame() {
+      showScreen('gameplay');
+    }
+  </script>
+</body>
+</html>
